@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { catalog, tracks, isDrill } from "@/lib/catalog";
 import { auth, useAccount } from "@/lib/account";
 import { useProgress } from "@/lib/progress";
-import { readFilters, writeFilters, type Filters } from "@/lib/practice-filters";
+import { readFilters, writeFilters, levels, type Filters, type Level } from "@/lib/practice-filters";
 
 const searchIndex = catalog.map((question) => ({
   question,
@@ -22,15 +22,18 @@ export default function Library({
   initialTrack,
   initialQuery,
   initialMissed,
+  initialLevel,
 }: {
   initialTrack?: string;
   initialQuery?: string;
   initialMissed?: boolean;
+  initialLevel?: Level;
 }) {
   const [track, setTrack] = useState(
     tracks.find((t) => t === initialTrack) ?? "All",
   );
   const [search, setSearch] = useState(initialQuery ?? "");
+  const [level, setLevel] = useState<Level>(initialLevel ?? "All");
   const [review, setReview] = useState(initialMissed === true);
 
   /**
@@ -56,6 +59,7 @@ export default function Library({
       setTrack(next.track);
       setSearch(next.search);
       setReview(next.review);
+      setLevel(next.level);
     };
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
@@ -67,7 +71,8 @@ export default function Library({
     setTrack(tracks.find((t) => t === initialTrack) ?? "All");
     setSearch(initialQuery ?? "");
     setReview(initialMissed === true);
-  }, [initialTrack, initialQuery, initialMissed]);
+    setLevel(initialLevel ?? "All");
+  }, [initialTrack, initialQuery, initialMissed, initialLevel]);
   const { user } = useAccount();
   const { answers, ready, warning, retryLoad } = useProgress();
   const status = (q: (typeof catalog)[number]) =>
@@ -82,6 +87,7 @@ export default function Library({
   const visible = searchIndex.filter(
     ({ question: q, keywords }) =>
       (track === "All" || q.track === track) &&
+      (level === "All" || q.level === level) &&
       (!review || status(q) === "Review") &&
       terms.every((term) => keywords.includes(term)),
   );
@@ -115,7 +121,7 @@ export default function Library({
             onChange={(e) => {
               const nextTrack = e.target.value;
               setTrack(nextTrack);
-              commitFilters({ track: nextTrack, search, review }, true);
+              commitFilters({ track: nextTrack, search, review, level }, true);
             }}
           >
             {["All", ...tracks].map((t) => (
@@ -133,9 +139,22 @@ export default function Library({
               const nextSearch = e.target.value;
               setSearch(nextSearch);
               // One history entry per keystroke would make Back useless.
-              commitFilters({ track, search: nextSearch, review }, false);
+              commitFilters({ track, search: nextSearch, review, level }, false);
             }}
           />
+        </label>
+        <label>
+          Difficulty
+          <select
+            value={level}
+            onChange={(e) => {
+              const nextLevel = levels.find((value) => value === e.target.value) ?? "All";
+              setLevel(nextLevel);
+              commitFilters({ track, search, review, level: nextLevel }, true);
+            }}
+          >
+            {levels.map((value) => <option key={value}>{value}</option>)}
+          </select>
         </label>
         <label className="inline">
           <input
@@ -144,7 +163,7 @@ export default function Library({
             onChange={(e) => {
               const nextReview = e.target.checked;
               setReview(nextReview);
-              commitFilters({ track, search, review: nextReview }, true);
+              commitFilters({ track, search, review: nextReview, level }, true);
             }}
           />{" "}
           Missed questions
@@ -163,7 +182,7 @@ export default function Library({
               <div>
                 <small>
                   {q.track} / {q.topic}
-                  {isDrill(q) && ` / ${q.level}`}
+                  {` / ${q.level}`}
                 </small>
                 <strong>{q.title}</strong>
               </div>
@@ -174,14 +193,16 @@ export default function Library({
       </ul>
       {!visible.length && (
         <p>
-          Try a different track or search term, or turn off the missed-question
-          filter.{" "}
+          Try a different track, difficulty or search term, or turn off the
+          missed-question filter.{" "}
           <button
             type="button"
             onClick={() => {
               setTrack("All");
               setSearch("");
               setReview(false);
+              setLevel("All");
+              commitFilters({ track: "All", search: "", review: false, level: "All" }, true);
             }}
           >
             Clear filters

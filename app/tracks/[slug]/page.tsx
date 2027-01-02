@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTrackTopics, learningTracks } from "@/lib/learning-tracks";
-import { isDrill } from "@/lib/catalog";
 import { TrackHero } from "@/components/tracks/TrackHero";
+import { TopicCard } from "@/components/tracks/TopicCard";
+import { TopicHashFocus } from "@/components/tracks/TopicHashFocus";
+import styles from "@/components/tracks/TopicCard.module.css";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -31,20 +32,10 @@ export default async function TrackPage({ params }: Props) {
       <section aria-labelledby="topic-heading" className="learning-tracks">
         <h2 id="topic-heading">Explore topics</h2>
         {topics.length === 0 && <p>No exercises are available in this track yet.</p>}
-        <div className="topic-grid">
-          {topics.map(topic => (
-            <article className="card topic-card" key={topic.title}>
-              <h3>{topic.title}</h3>
-              <small>{topic.questions.length} {topic.questions.length === 1 ? "exercise" : "exercises"}</small>
-              <ul className="topic-exercises">
-                {topic.questions.map(question => <li key={question.id}>
-                  <Link href={`/practice/${question.id}`}>{question.title}</Link>
-                  {isDrill(question) && <small>{question.level}</small>}
-                </li>)}
-              </ul>
-            </article>
-          ))}
+        <div className={styles.grid}>
+          {topics.map(topic => <TopicCard key={topic.title} topic={topic} />)}
         </div>
+        <TopicHashFocus />
       </section>
     </main>
   );

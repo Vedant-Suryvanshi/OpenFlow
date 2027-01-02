@@ -68,6 +68,9 @@ jobs:
             if [[ "$migration" == "supabase/migrations/202612240001_practice_answer_validation.sql" ]]; then
               psql -X -v ON_ERROR_STOP=1 -f supabase/tests/practice_answer_validation.sql
             fi
+            if [[ "$migration" == "supabase/migrations/202612310001_practice_review_validation.sql" ]]; then
+              psql -X -v ON_ERROR_STOP=1 -f supabase/tests/practice_review_validation_upgrade.sql
+            fi
             echo "Applying $migration"
             psql -X -v ON_ERROR_STOP=1 -f "$migration"
           done

@@ -34,13 +34,14 @@ if (process.env.TEST_WORKER_INDEX === undefined) {
   for (const file of ["app/account/page.tsx", "app/layout.tsx", "app/flow-mark.tsx", "app/branded-loader.tsx", "app/branded-loader.module.css", "app/globals.css", "tsconfig.json"]) {
     copyFileSync(resolve(root, file), resolve(fixture, file));
   }
-  for (const folder of ["app/overview", "app/study", "app/practice/[id]", "components/study", "app/achievements", "generated", "app/roadmap", "app/readiness", "app/mistakes"]) {
+  for (const folder of ["app/overview", "app/study", "app/practice/[id]", "components/study", "components/navigation", "app/achievements", "generated", "app/roadmap", "app/readiness", "app/mistakes"]) {
     mkdirSync(resolve(fixture, folder), { recursive: true });
   }
   for (const file of [
     "app/overview/page.tsx", "app/overview/overview.tsx", "app/overview/overview.module.css", "app/overview/summary.ts",
     "lib/account-reviews.ts", "lib/learning-insights.ts", "app/achievements/usePracticeBadges.ts",
     "app/practice/[id]/page.tsx", "app/practice/[id]/exercise.tsx",
+    "components/navigation/NavigationLink.tsx", "components/navigation/NavigationLink.module.css", "lib/learning-tracks.ts",
     "app/study/page.tsx", "app/study/study-tools.tsx", "app/study/study-tools.module.css",
     "components/study/AccountReviews.tsx", "components/study/GuestReviewQueue.tsx",
     "components/study/GuestReviewQueue.module.css", "components/study/LearningInsights.tsx",

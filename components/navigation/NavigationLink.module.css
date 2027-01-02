@@ -1,0 +1,49 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: .375rem .85rem .375rem .375rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .45rem;
+  color: var(--track-accent, var(--accent));
+  background: color-mix(in srgb, var(--track-accent, var(--accent)) 12%, var(--bg));
+}
+
+.forward {
+  flex-direction: row-reverse;
+  padding: .375rem .375rem .375rem .85rem;
+}
+
+.link:hover {
+  border-color: var(--track-accent, var(--accent));
+  background: color-mix(in srgb, var(--track-accent, var(--accent)) 7%, var(--surface));
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--track-accent, var(--accent));
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link { transition: none; }
+}

@@ -53,6 +53,42 @@ tool or the SQL editor may have a different ledger version or no recorded
 version even if the schema already contains its changes. A matching count or name
 alone does not prove that the SQL is equivalent.
 
+Before starting a local database or proposing a migration, run:
+
+```sh
+python3 -I scripts/check_migration_history.py
+```
+
+The required database-access job now runs this offline structural check before
+starting Supabase. A repeated numeric version is rejected even when the two SQL
+filenames differ. The post-start exact-version check remains required.
+
+For an existing deployment, export only the migration ledger (not learner data)
+from a trusted administrative read-only session into a private, untracked JSON
+file. For example, the following SELECT produces the array accepted by the
+preflight's optional comparison mode:
+
+```sql
+select coalesce(json_agg(json_build_object(
+  'version', version, 'name', name, 'statements', statements
+) order by version), '[]'::json)
+from supabase_migrations.schema_migrations;
+```
+
+Save the JSON result as a local file; do not commit it. Then run:
+
+```sh
+python3 -I scripts/check_migration_history.py --ledger /private/path/migration-ledger.json
+```
+
+The comparison prints versions, names and evidence status only, not SQL. It
+exits nonzero for version drift, missing or extra entries, name mismatches,
+missing statement history, or non-identical SQL text (including statement-split
+exports that require manual comparison). Even exact SQL text is not proof that
+the actual deployed schema is equivalent. A nonzero result is a release stop,
+not authorization to repair a ledger. New forward migrations must be explicitly
+reviewed before application; the strict comparison is not a migration runner.
+
 If versions differ, stop before automated schema deployment. Compare the recorded
 migration SQL and actual schema with the repository revision in a disposable
 clone or staging environment. Back up the live database, verify the proposed

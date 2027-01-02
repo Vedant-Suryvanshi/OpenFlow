@@ -112,6 +112,97 @@ def run():
     expect_status(request("DELETE", "/practice_answers?exercise_id=eq.pair-budget", me), {204})
     assert request("GET", "/practice_answers?exercise_id=eq.pair-budget", me) == (200, [])
     assert request("GET", "/practice_answers?exercise_id=eq.pair-budget", other)[1][0]["answer"] is True
+    # Direct review writes use the same unprivileged authenticated JWTs.
+    def save_review(learner, token, exercise_id, streak=0):
+        return request(
+            "POST",
+            "/practice_reviews?on_conflict=learner_id,exercise_id",
+            token,
+            {
+                "learner_id": learner,
+                "exercise_id": exercise_id,
+                "due_date": "2027-01-02",
+                "streak": streak,
+            },
+            "resolution=merge-duplicates,return=representation",
+        )
+
+    review_path = "/practice_reviews?exercise_id=eq.sql-null"
+
+    # The existing valid quiz RPC has already created this review.
+    expect_status(save_review(ME, me, "sql-null", 2), {200, 201})
+    expect_status(
+        request("PATCH", review_path, me, {"streak": 3}, "return=representation"),
+        {200},
+    )
+
+    status, saved_reviews = request("GET", review_path, me)
+    assert status == 200
+    assert len(saved_reviews) == 1
+    assert saved_reviews[0]["streak"] == 3
+
+    for exercise_id, message in [
+        ("not-in-catalogue", "Unknown exercise ID"),
+        ("pair-budget", "Practice review requires a quiz exercise"),
+        ("concept-index", "Assessment question cannot create a practice review"),
+    ]:
+        row = {
+            "learner_id": ME,
+            "exercise_id": exercise_id,
+            "due_date": "2027-01-02",
+            "streak": 0,
+        }
+        results = [
+            request("POST", "/practice_reviews", me, row),
+            save_review(ME, me, exercise_id),
+            request(
+                "PATCH", review_path, me,
+                {"exercise_id": exercise_id},
+                "return=representation",
+            ),
+        ]
+        for result in results:
+            expect_status(result, {400}, "23514")
+            assert result[1]["message"] == message, result
+
+        assert request("GET", review_path, me) == (200, saved_reviews)
+        assert request(
+            "GET", "/practice_reviews?exercise_id=eq." + exercise_id, me,
+        ) == (200, [])
+
+    assert request("GET", "/practice_reviews", other) == (200, [])
+    expect_status(
+        request(
+            "POST", "/practice_reviews", other,
+            [
+                {"learner_id": OTHER, "exercise_id": "sql-null", "due_date": "2027-01-02", "streak": 0},
+                {"learner_id": OTHER, "exercise_id": "not-in-catalogue", "due_date": "2027-01-02", "streak": 0},
+            ],
+            "return=representation",
+        ),
+        {400}, "23514",
+    )
+    assert request("GET", "/practice_reviews", other) == (200, [])
+
+    expect_status(save_review(OTHER, me, "sql-null"), {403}, "42501")
+    expect_status(
+        request("PATCH", review_path, me, {"learner_id": OTHER}, "return=representation"),
+        {403}, "42501",
+    )
+    assert request("GET", review_path, other) == (200, [])
+    assert request(
+        "PATCH", review_path, other, {"streak": 99}, "return=representation",
+    ) == (200, [])
+    assert request("GET", review_path, me) == (200, saved_reviews)
+
+    expect_status(save_review(OTHER, other, "sql-null"), {200, 201})
+    assert request("GET", review_path, me) == (200, saved_reviews)
+    expect_status(request("GET", "/practice_reviews"), {401, 403})
+    expect_status(save_review(ME, None, "sql-null"), {401, 403})
+    print(
+        "Direct review API checks: valid writes, invalid insert/update/upsert, "
+        "bulk rollback, owner isolation and anonymous denial passed"
+    )
     print("Direct PostgREST checks: valid writes, invalid writes/upserts/RPC, owner isolation, anonymous denial and delete passed")
 
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DirectionIcon } from "@/components/navigation/NavigationLink";
 import { getTrackTopics, learningTracks, type LearningTrack } from "@/lib/learning-tracks";
 import styles from "./TrackGrid.module.css";
 
@@ -47,7 +48,7 @@ export function TrackCard({ track }: { track: LearningTrack }) {
 
       <div className={styles.cta}>
         <span>Explore track</span>
-        <span className={styles.arrow} aria-hidden="true">→</span>
+        <span className={styles.arrow} aria-hidden="true"><DirectionIcon /></span>
       </div>
     </Link>
   );

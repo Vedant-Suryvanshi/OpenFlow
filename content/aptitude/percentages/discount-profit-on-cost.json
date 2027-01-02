@@ -1,0 +1,17 @@
+{
+  "id": "discount-profit-on-cost",
+  "track": "Aptitude",
+  "topic": "Percentages",
+  "title": "Profit after a discount",
+  "prompt": "A shop buys a bag for ₹400, marks it 50% above cost and sells it at a 20% discount on the marked price. What is the profit as a percentage of cost?",
+  "options": [
+    "16.67%",
+    "20%",
+    "30%",
+    "50%"
+  ],
+  "answer": 1,
+  "explanation": "Marked price = ₹600. Selling price = 80% of ₹600 = ₹480. Profit = ₹80, so profit % = 80/400 × 100 = 20%.",
+  "level": "Easy",
+  "visibility": "practice"
+}

@@ -22,7 +22,6 @@ export default function GuestReviewQueue() {
   const [entries, setEntries] = useState<ReviewEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [warning, setWarning] = useState("");
-  const [hasPendingUnsaved, setHasPendingUnsaved] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [today, setToday] = useState(() => localDateString());
 
@@ -62,42 +61,33 @@ export default function GuestReviewQueue() {
     const currentDate = localDateString();
     const result = mutateReviewQueue(
       knownIds,
-      entries,
       (current) => ({
         entries: current.some((e) => e.id === activeSelection)
           ? current
           : [...current, { id: activeSelection, dueDate: currentDate, streak: 0 }],
       }),
-      hasPendingUnsaved,
     );
     setEntries(result.entries);
     setWarning(result.warning);
-    setHasPendingUnsaved(!result.saved);
   }
 
   function rateExercise(expected: ReviewEntry, rating: ReviewRating) {
     const currentDate = localDateString();
     const result = mutateReviewQueue(
       knownIds,
-      entries,
       (current) => rateReviewEntry(current, expected, rating, currentDate),
-      hasPendingUnsaved,
     );
     setEntries(result.entries);
     setWarning(result.warning);
-    setHasPendingUnsaved(!result.saved);
   }
 
   function removeExercise(expected: ReviewEntry) {
     const result = mutateReviewQueue(
       knownIds,
-      entries,
       (current) => removeReviewEntry(current, expected),
-      hasPendingUnsaved,
     );
     setEntries(result.entries);
     setWarning(result.warning);
-    setHasPendingUnsaved(!result.saved);
   }
 
   const dueEntries = entries.filter((e) => e.dueDate <= today);

@@ -1,0 +1,17 @@
+{
+  "id": "round-robin-completion",
+  "track": "CS fundamentals",
+  "topic": "Operating systems",
+  "title": "Round-robin completion time",
+  "prompt": "P1, P2 and P3 (CPU bursts 5, 8 and 3 ms) are ready at time 0 in that order. With round-robin, a 3 ms quantum, zero switching overhead and unfinished processes rejoining the back of the queue, when does P1 complete?",
+  "options": [
+    "5 ms",
+    "9 ms",
+    "11 ms",
+    "12 ms"
+  ],
+  "answer": 2,
+  "explanation": "Timeline: P1 0-3, P2 3-6, P3 6-9, P1 9-11 (partial), P2 11-14, P2 14-16 (partial). P1 completes at 11 ms, unlike 5 ms under FCFS.",
+  "level": "Medium",
+  "visibility": "practice"
+}

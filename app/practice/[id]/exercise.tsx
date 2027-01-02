@@ -3,6 +3,7 @@
 import { usePracticeBadges } from "@/app/achievements/usePracticeBadges";
 import { PracticeNote } from "@/app/mistakes/Editor";
 import Link from "next/link";
+import { NavigationLink } from "@/components/navigation/NavigationLink";
 import { MissionFooter } from "@/components/study/DailyMission";
 import { Suspense, useEffect, useState } from "react";
 import { isDrill, type SqlExercise, type Question } from "@/lib/catalog";
@@ -45,7 +46,7 @@ function SqlPractice({ q }: { q: SqlExercise }) {
   );
 }
 
-export default function Exercise({ q, next }: { q: Question; next?: string }) {
+export default function Exercise({ q, next, topic }: { q: Question; next?: string; topic?: { slug: string; href: string } }) {
   const { answers, ready, record, warning, retryLoad, reviewDue, reviewDate, accountReview } = useProgress(isDrill(q) ? undefined : q.id);
   const [submitted, setSubmitted] = useState(false);
   const [choice, setChoice] = useState<number | null>(null);
@@ -80,13 +81,11 @@ export default function Exercise({ q, next }: { q: Question; next?: string }) {
     }
   }
   return (
-    <main className="wrap narrow">
-      <Link
-        className="back"
-        href={`/dashboard?track=${encodeURIComponent(q.track)}`}
-      >
-        ← {q.track} library
-      </Link>
+    <main className={`wrap narrow${topic ? " track-" + topic.slug : ""}`}>
+      <nav className="exercise-navigation" aria-label="Exercise navigation">
+        {topic && <NavigationLink href={topic.href}>Back to topics</NavigationLink>}
+        <NavigationLink href={`/dashboard?track=${encodeURIComponent(q.track)}`}>{q.track} library</NavigationLink>
+      </nav>
       <small>
         {q.topic}
         {isDrill(q) ? " · " + q.level : ""}
@@ -244,9 +243,9 @@ export default function Exercise({ q, next }: { q: Question; next?: string }) {
         <Suspense fallback={<Link href="/dashboard">Practice library</Link>}>
           <MissionFooter id={q.id} attempted={ready && !warning && (isDrill(q) ? saved === true : submitted && saved !== undefined)}>
             {next ? (
-              <Link href={`/practice/${next}`}>Next exercise →</Link>
+              <NavigationLink href={`/practice/${next}`} direction="forward">Next exercise</NavigationLink>
             ) : (
-              <Link href="/dashboard">Back to practice library →</Link>
+              <NavigationLink href="/dashboard">Back to practice library</NavigationLink>
             )}
           </MissionFooter>
         </Suspense>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { catalog, getExerciseById, getNextExerciseId } from "@/lib/catalog";
 import Exercise from "./exercise";
+import { exerciseTopicLocation } from "@/lib/learning-tracks";
 
 export function generateStaticParams() {
   return catalog.map(({ id }) => ({ id }));
@@ -25,5 +26,5 @@ export default async function Practice({
   const { id } = await params;
   const q = getExerciseById(id);
   if (!q) notFound();
-  return <Exercise key={q.id} q={q} next={getNextExerciseId(q.id)} />;
+  return <Exercise key={q.id} q={q} next={getNextExerciseId(q.id)} topic={exerciseTopicLocation(q)} />;
 }

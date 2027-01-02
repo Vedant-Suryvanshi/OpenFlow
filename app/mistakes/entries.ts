@@ -1,5 +1,5 @@
 import { catalog, type Question } from "@/lib/catalog";
-import { localDateString, parseReviewQueue, REVIEW_QUEUE_STORAGE_KEY, saveReviewQueue } from "@/lib/review-queue";
+import { localDateString, loadReviewQueue, saveReviewQueue } from "@/lib/review-queue";
 
 export const categories = [
   "Concept gap", "Calculation", "Wrong approach", "Time management",
@@ -32,21 +32,10 @@ const known = new Set(catalog.map(q => q.id));
 
 // Re-read before adding. Never replace a damaged or newer queue format with an empty one.
 export function queueExercise(q: Question) {
-  try {
-    const raw = localStorage.getItem(REVIEW_QUEUE_STORAGE_KEY);
-    const entries = parseReviewQueue(raw, known);
-    const existing = entries.find(e => e.id === q.id);
-    if (existing) return "Already scheduled for " + existing.dueDate + ".";
-    if (raw !== null) {
-      const data = JSON.parse(raw);
-      const list = Array.isArray(data) ? data : data?.version === 1 ? data.entries : null;
-      if (!Array.isArray(list) || list.length !== entries.length) {
-        return "Review queue needs attention. No changes made.";
-      }
-    }
-    const warning = saveReviewQueue([...entries, { id: q.id, dueDate: localDateString(), streak: 0 }]);
-    return warning || "Added for review today.";
-  } catch {
-    return "Could not read the review queue. No changes made.";
-  }
+  const { entries, warning } = loadReviewQueue(known);
+  if (warning) return warning;
+  const existing = entries.find(e => e.id === q.id);
+  if (existing) return "Already scheduled for " + existing.dueDate + ".";
+  const error = saveReviewQueue([...entries, { id: q.id, dueDate: localDateString(), streak: 0 }]);
+  return error || "Added for review today.";
 }

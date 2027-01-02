@@ -44,3 +44,22 @@ test("missed guest quiz returns unanswered tomorrow and advances on recall", asy
   await page.getByRole("button", { name: "Check answer" }).click();
   await expect(page.getByRole("link", { name: "2026-12-24" })).toBeVisible();
 });
+
+test("a newer saved review queue survives both manual and automatic quiz scheduling", async ({ page }) => {
+  const key = "openflow.study.review-queue.v1";
+  const raw = JSON.stringify({ version: 2, entries: [{ id: "sql-join", dueDate: "2027-01-02", streak: 2 }] });
+  await page.addInitScript(({ key, raw }) => localStorage.setItem(key, raw), { key, raw });
+  await page.goto("/study");
+  const queue = page.getByRole("region", { name: "Guest review queue" });
+  await expect(queue.getByRole("status")).toContainText("No changes made");
+  await queue.getByRole("button", { name: "Add to queue" }).click();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
+  await page.goto("/practice/sql-join");
+  await page.getByRole("radio", { name: "INNER JOIN" }).check();
+  await page.getByRole("button", { name: "Check answer" }).click();
+  await expect(page.getByRole("heading", { name: "Review this question" })).toBeVisible();
+  await expect(page.getByText(/No changes made/)).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
+  await page.getByRole("button", { name: "Add to review queue" }).click();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
+});

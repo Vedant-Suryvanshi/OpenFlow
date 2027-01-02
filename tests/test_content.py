@@ -213,6 +213,68 @@ for args, expected in json.load(sys.stdin):
         with self.assertRaisesRegex(ValueError, "first"):
             check_retained(["first", "second"], ["second", "new"])
 
+    def _copy_build_workspace(self, temp):
+        root = Path(temp)
+        shutil.copytree(CONTENT, root / "content")
+        (root / "scripts").mkdir()
+        for script in ("build-catalog.mjs", "original-order.json"):
+            shutil.copy(ROOT / "scripts" / script, root / "scripts")
+        return root
+
+    def test_build_catalog_rejects_duplicate_id(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._copy_build_workspace(temp)
+            sample = next(
+                path for path in sorted((root / "content/dsa").glob("*/*.json"))
+                if json.loads(path.read_bytes()).get("visibility") == "practice"
+            )
+            record = json.loads(sample.read_bytes())
+            duplicate = root / "content/aptitude" / sample.parent.name / sample.name
+            duplicate.parent.mkdir(parents=True, exist_ok=True)
+            duplicate.write_text(json.dumps(dict(record, track="Aptitude")), encoding="utf-8")
+            result = subprocess.run(
+                ["node", "scripts/build-catalog.mjs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"Duplicate exercise ID: {record['id']}", result.stderr)
+
+    def test_build_catalog_rejects_missing_original_id(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._copy_build_workspace(temp)
+            original = json.loads((root / "scripts/original-order.json").read_bytes())
+            target_id = original["dsa"][0]
+            target = next((root / "content/dsa").glob(f"*/{target_id}.json"))
+            target.unlink()
+            result = subprocess.run(
+                ["node", "scripts/build-catalog.mjs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing original practice ID in dsa", result.stderr)
+
+    def test_build_catalog_rejects_insufficient_bank_count(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self._copy_build_workspace(temp)
+            practice = [
+                path for path in sorted((root / "content/dsa").glob("*/*.json"))
+                if json.loads(path.read_bytes()).get("visibility") == "practice"
+            ]
+            for path in practice[2:]:
+                path.unlink()
+            result = subprocess.run(
+                ["node", "scripts/build-catalog.mjs"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Insufficient exercises in dsa", result.stderr)
+
     @unittest.skipUnless(os.getenv("CATALOG_BASE_SHA"), "Set CATALOG_BASE_SHA to compare with base")
     def test_preserve_existing_ids(self):
         base = os.environ["CATALOG_BASE_SHA"]

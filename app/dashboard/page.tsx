@@ -16,6 +16,6 @@ export default async function Dashboard({
   // Initialize from the URL on the server so shared links render correctly
   // before hydration. The client also uses this parser for browser navigation.
   return (
-    <Library initialTrack={filters.track} initialQuery={filters.search} initialMissed={filters.review} />
+    <Library initialTrack={filters.track} initialQuery={filters.search} initialMissed={filters.review} initialLevel={filters.level} />
   );
 }

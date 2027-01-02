@@ -37,7 +37,7 @@ export function scheduleReview(
   const interval = REVIEW_INTERVALS[Math.min(entry.streak, REVIEW_INTERVALS.length - 1)];
   return {
     id: entry.id,
-    streak: entry.streak + 1,
+    streak: Math.min(entry.streak + 1, Number.MAX_SAFE_INTEGER),
     dueDate: addDays(today, interval),
   };
 }
@@ -76,16 +76,19 @@ function isValidDateString(value: unknown): value is string {
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
 }
 
-export function parseReviewQueue(raw: string | null, knownIds: Set<string>): ReviewEntry[] {
-  if (!raw) return [];
-  const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object") return [];
-  const list = Array.isArray(parsed)
-    ? parsed
-    : (parsed as { version?: unknown; entries?: unknown }).version === 1 &&
-        Array.isArray((parsed as { entries?: unknown }).entries)
-      ? (parsed as { entries: unknown[] }).entries
-      : [];
+// Keep the tolerant parser for display/legacy callers. Mutations must use the
+// strict loader below so an unknown or damaged entry cannot be silently lost.
+function queueList(parsed: unknown): unknown[] | null {
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object"
+    && (parsed as { version?: unknown }).version === 1
+    && Array.isArray((parsed as { entries?: unknown }).entries)) {
+    return (parsed as { entries: unknown[] }).entries;
+  }
+  return null;
+}
+
+function validEntries(list: unknown[], knownIds: Set<string>): ReviewEntry[] {
   const seen = new Set<string>();
   const valid: ReviewEntry[] = [];
   for (const item of list) {
@@ -97,7 +100,7 @@ export function parseReviewQueue(raw: string | null, knownIds: Set<string>): Rev
       !seen.has(candidate.id) &&
       isValidDateString(candidate.dueDate) &&
       typeof candidate.streak === "number" &&
-      Number.isInteger(candidate.streak) &&
+      Number.isSafeInteger(candidate.streak) &&
       candidate.streak >= 0
     ) {
       seen.add(candidate.id);
@@ -111,18 +114,34 @@ export function parseReviewQueue(raw: string | null, knownIds: Set<string>): Rev
   return valid;
 }
 
+export function parseReviewQueue(raw: string | null, knownIds: Set<string>): ReviewEntry[] {
+  if (!raw) return [];
+  const list = queueList(JSON.parse(raw));
+  return list ? validEntries(list, knownIds) : [];
+}
+
+const damagedQueue = "Review queue needs attention (invalid or unsupported saved data). No changes made.";
+
 export function loadReviewQueue(knownIds: Set<string>): {
   entries: ReviewEntry[];
   warning: string;
 } {
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(REVIEW_QUEUE_STORAGE_KEY);
-    return { entries: parseReviewQueue(raw, knownIds), warning: "" };
+    raw = window.localStorage.getItem(REVIEW_QUEUE_STORAGE_KEY);
   } catch {
-    return {
-      entries: [],
-      warning: "Review queue could not be loaded from this browser.",
-    };
+    return { entries: [], warning: "Review queue could not be loaded from this browser. No changes made." };
+  }
+  if (raw === null) return { entries: [], warning: "" };
+  try {
+    const list = queueList(JSON.parse(raw));
+    if (!list) return { entries: [], warning: damagedQueue };
+    const entries = validEntries(list, knownIds);
+    // An older tab can see an exercise ID from a newer catalogue. Preserve
+    // the entire raw record instead of replacing it with the visible subset.
+    return { entries, warning: entries.length === list.length ? "" : damagedQueue };
+  } catch {
+    return { entries: [], warning: damagedQueue };
   }
 }
 
@@ -182,25 +201,28 @@ export function removeReviewEntry(
 
 export function mutateReviewQueue(
   knownIds: Set<string>,
-  fallbackEntries: ReviewEntry[],
   mutator: (current: ReviewEntry[]) => { entries: ReviewEntry[]; stale?: boolean },
-  hasPendingUnsaved: boolean = false,
 ): { entries: ReviewEntry[]; warning: string; saved: boolean; stale: boolean } {
-  const loaded = hasPendingUnsaved ? { entries: fallbackEntries, warning: "" } : loadReviewQueue(knownIds);
-  const base = loaded.warning ? fallbackEntries : loaded.entries;
-  const result = mutator(base);
+  const { entries, warning } = loadReviewQueue(knownIds);
+  if (warning) {
+    // Do not use an in-memory fallback to overwrite unreadable or newer data.
+    return { entries, warning, saved: false, stale: false };
+  }
+  const result = mutator(entries);
   if (result.stale) {
     return {
-      entries: base,
+      entries,
       warning: "This exercise was updated in another tab. Refreshed to the latest schedule.",
       saved: true,
       stale: true,
     };
   }
   const saveWarning = saveReviewQueue(result.entries);
+  // A failed write is not a saved mutation. Retain the last persisted snapshot
+  // and re-read storage on the next attempt instead of replaying an old draft.
   return {
-    entries: result.entries,
-    warning: saveWarning || loaded.warning,
+    entries: saveWarning ? entries : result.entries,
+    warning: saveWarning,
     saved: saveWarning === "",
     stale: false,
   };

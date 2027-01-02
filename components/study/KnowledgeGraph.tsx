@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { tracks } from "@/lib/catalog";
 import {
   NODE_HEIGHT,
@@ -57,6 +57,11 @@ export default function KnowledgeGraph() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const tabsId = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const tabId = (index: number) => `${tabsId}-tab-${index}`;
+  const panelId = (index: number) => `${tabsId}-panel-${index}`;
 
   function toSvgPoint(clientX: number, clientY: number) {
     const svg = svgRef.current;
@@ -124,6 +129,7 @@ export default function KnowledgeGraph() {
   }, [allGraph.nodes, query]);
 
   function resetView() {
+    dragRef.current = null;
     setZoom(1);
     setPan({ x: 0, y: 0 });
   }
@@ -132,6 +138,43 @@ export default function KnowledgeGraph() {
     setActiveTrack(track);
     setSelectedId(null);
     resetView();
+  }
+
+  function handleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    let nextIndex: number;
+
+    switch (event.key) {
+      case "ArrowRight":
+        nextIndex = (index + 1) % tracks.length;
+        break;
+      case "ArrowLeft":
+        nextIndex = (index - 1 + tracks.length) % tracks.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = tracks.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+
+    // Automatic activation: moving between tabs also selects the track.
+    // Re-selecting the active tab must not reset its selected topic or view.
+    if (tracks[nextIndex] !== activeTrack) {
+      handleTrackSwitch(tracks[nextIndex]);
+    }
+
+    tabRefs.current[nextIndex]?.focus({ preventScroll: true });
   }
 
   function handleSelectSearch(node: KnowledgeNode) {
@@ -186,15 +229,27 @@ export default function KnowledgeGraph() {
       )}
 
       <div className={styles.controls}>
-        <div className={styles.tabs} role="tablist" aria-label="Learning tracks">
-          {tracks.map(track => (
+        <div
+          className={styles.tabs}
+          role="tablist"
+          aria-label="Learning tracks"
+          aria-orientation="horizontal"
+        >
+          {tracks.map((track, index) => (
             <button
               key={track}
+              ref={element => {
+                tabRefs.current[index] = element;
+              }}
+              id={tabId(index)}
               type="button"
               role="tab"
               aria-selected={activeTrack === track}
+              aria-controls={panelId(index)}
+              tabIndex={activeTrack === track ? 0 : -1}
               className={`${styles.tab} ${activeTrack === track ? styles.tabActive : ""}`}
               onClick={() => handleTrackSwitch(track)}
+              onKeyDown={event => handleTabKeyDown(event, index)}
             >
               {track}
             </button>
@@ -235,56 +290,67 @@ export default function KnowledgeGraph() {
         </div>
       </div>
 
-      <div className={styles.viewBar}>
-        <div className={styles.legend} aria-label="Progress status legend">
-          <span className={styles.legendItem}>
-            <span className={`${styles.dot} ${styles.dotCompleted}`} aria-hidden="true" />
-            Completed
-          </span>
-          <span className={styles.legendItem}>
-            <span className={`${styles.dot} ${styles.dotInProgress}`} aria-hidden="true" />
-            In progress
-          </span>
-          <span className={styles.legendItem}>
-            <span className={`${styles.dot} ${styles.dotNeedsImprovement}`} aria-hidden="true" />
-            Needs improvement
-          </span>
-          <span className={styles.legendItem}>
-            <span className={`${styles.dot} ${styles.dotNotStarted}`} aria-hidden="true" />
-            Not started
-          </span>
-        </div>
-
-        <div className={styles.toolbar}>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            onClick={() => setViewMode(v => (v === "graph" ? "list" : "graph"))}
-          >
-            {viewMode === "graph" ? "List view" : "Graph view"}
-          </button>
-          {viewMode === "graph" && (
+      {tracks.map((track, index) => (
+        <div
+          key={track}
+          id={panelId(index)}
+          role="tabpanel"
+          aria-labelledby={tabId(index)}
+          hidden={activeTrack !== track}
+          className={styles.trackPanel}
+        >
+          {activeTrack === track && (
             <>
+      <div className={styles.viewBar}>
+            <div className={styles.legend} aria-label="Progress status legend">
+              <span className={styles.legendItem}>
+                <span className={`${styles.dot} ${styles.dotCompleted}`} aria-hidden="true" />
+                Completed
+              </span>
+              <span className={styles.legendItem}>
+                <span className={`${styles.dot} ${styles.dotInProgress}`} aria-hidden="true" />
+                In progress
+              </span>
+              <span className={styles.legendItem}>
+                <span className={`${styles.dot} ${styles.dotNeedsImprovement}`} aria-hidden="true" />
+                Needs improvement
+              </span>
+              <span className={styles.legendItem}>
+                <span className={`${styles.dot} ${styles.dotNotStarted}`} aria-hidden="true" />
+                Not started
+              </span>
+            </div>
+
+            <div className={styles.toolbar}>
               <button
                 type="button"
                 className={styles.iconBtn}
-                aria-label="Zoom out"
-                onClick={() => setZoom(z => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                onClick={() => setViewMode(v => (v === "graph" ? "list" : "graph"))}
               >
-                −
+                {viewMode === "graph" ? "List view" : "Graph view"}
               </button>
-              <button
-                type="button"
-                className={styles.iconBtn}
-                aria-label="Zoom in"
-                onClick={() => setZoom(z => Math.min(2, Number((z + 0.15).toFixed(2))))}
-              >
-                +
-              </button>
-              <button type="button" className={styles.iconBtn} onClick={resetView}>
-                Reset view
-              </button>
-            </>
+              {viewMode === "graph" && (
+                <>
+                  <button
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="Zoom out"
+                    onClick={() => setZoom(z => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="Zoom in"
+                    onClick={() => setZoom(z => Math.min(2, Number((z + 0.15).toFixed(2))))}
+                  >
+                    +
+                  </button>
+                  <button type="button" className={styles.iconBtn} onClick={resetView}>
+                    Reset view
+                  </button>
+                </>
           )}
         </div>
       </div>
@@ -625,6 +691,10 @@ export default function KnowledgeGraph() {
           </ul>
         </section>
       )}
+            </>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

@@ -100,6 +100,92 @@ If fetching fails, check the SHA, repository, branch and access;
 contact a maintainer rather than skipping validation or
 substituting a different commit.
 
+### Practice review integrity migration
+
+`202612310001_practice_review_validation.sql` strengthens the existing
+private review trigger. New INSERTs and UPDATEs, including upserts,
+must reference an entry of kind `quiz` in
+`openflow_internal.practice_answer_catalog`.
+
+Unknown IDs, drills and assessment-only questions fail with SQLSTATE
+`23514`. Existing ownership policies, scheduling RPCs and client
+permissions remain unchanged.
+
+#### Existing rows
+
+The migration does not rewrite or delete historical learner rows.
+Invalid historical rows remain readable under existing ownership
+policies, but updates are rejected until their exercise ID is corrected
+to a registered practice quiz.
+
+An owner can correct an ID when this does not conflict with an existing
+review. Do not infer a replacement ID or discard scheduling data
+automatically. Deletion or bulk remediation requires a separate,
+reviewed maintainer procedure; this migration grants no new permissions.
+
+Maintainers can assess legacy rows with this read-only query using an
+authorized administrative connection:
+
+```sql
+select
+  coalesce(c.answer_kind, 'unknown') as catalog_kind,
+  count(*) as review_count
+from public.practice_reviews r
+left join openflow_internal.practice_answer_catalog c
+  on c.exercise_id = r.exercise_id
+where c.answer_kind is distinct from 'quiz'
+group by coalesce(c.answer_kind, 'unknown');
+```
+
+#### Deployment
+
+Contributors run migrations and tests only against disposable databases.
+Production deployment is performed by an authorized maintainer.
+
+Before deployment, confirm that the trusted catalog contains the practice
+quiz IDs used by the deployed application. Follow the existing catalog
+synchronization process; do not register unknown legacy IDs as quizzes
+merely to bypass validation.
+
+Apply the new migration through the normal migration process after all
+preceding migrations. Do not edit previously applied migrations.
+The function replacement and privilege revocation should be applied
+atomically in a transaction by the migration runner.
+
+Verify valid quiz writes, rejected invalid writes, ownership isolation
+and existing review scheduling in a disposable environment before
+deployment. No frontend key or configuration change is required.
+
+#### Verification
+
+- `practice_review_validation_upgrade.sql` runs immediately before the
+  new migration in the disposable PostgreSQL workflow. It applies the
+  migration inside a rolled-back transaction with pre-existing data.
+- `practice_review_validation.sql` checks direct writes, SQL errors,
+  trigger-target protection, ownership and anonymous denial.
+- `practice_review_atomicity.sql` injects a test-only review failure and
+  verifies that RPC changes roll back together.
+- Existing review scheduling and assessment-isolation tests remain active.
+- `practice_answer_api.py` additionally exercises direct review writes
+  through the disposable loopback PostgREST API.
+
+The shared `scripts/run-db-tests.sh` includes the post-migration SQL
+suites, including in the required `database-access` job.
+
+#### Safe rollback
+
+If deployment fails before commit, roll back the migration transaction.
+
+After commit, do not edit migration history, disable the trigger, grant
+broader access or delete learner data. Prefer a reviewed corrective
+forward migration that retains the catalog guard.
+
+If restoring the previous behavior is necessary, an authorized maintainer
+must issue a new forward migration restoring the preceding function body,
+its target guard, empty search path and restricted privileges. That
+restoration must retain assessment rejection and explicitly acknowledge
+that unknown-ID and drill review writes become possible again.
+Pause affected writes if necessary while the correction is reviewed.
 
 ## Verify and submit
 

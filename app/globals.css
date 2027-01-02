@@ -147,6 +147,7 @@ p {
 }
 .prompt {
   font-size: 1.18rem;
+  white-space: pre-wrap;
 }
 button,
 .primary,
@@ -295,10 +296,6 @@ footer {
 .list strong {
   display: block;
 }
-.back {
-  display: inline-block;
-  margin-bottom: 2rem;
-}
 .narrow small {
   margin-bottom: 0.5rem;
 }
@@ -439,15 +436,20 @@ th {
 .personal h2 { font-size:1.25rem; }
 .signin { display:grid; gap:.75rem; max-width:25rem; margin:1.5rem 0; }
 
-/* Structured learning tracks: use the existing site tokens and focus styles. */
-.track-hero { margin-bottom: 2.5rem; }
-.track-hero h1 { margin-top: .75rem; }
-.topic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; }
-.topic-card { min-width: 0; gap: .5rem; }
-.topic-exercises { list-style: none; padding: 0; margin: 0; }
-.topic-exercises li { border-top: 1px solid var(--line); padding-block: .7rem; overflow-wrap: anywhere; }
-.topic-exercises li:last-child { padding-bottom: 0; }
-.topic-exercises a { display: inline-block; }
+/* Shared learning-track accents, inherited by cards and navigation. */
+.track-dsa { --track-accent: #93c5fd; }
+.track-aptitude { --track-accent: #d8b4fe; }
+.track-cs-fundamentals { --track-accent: #86efac; }
+
+.track-page { padding-block: clamp(1.5rem, 4vw, 3rem); }
+
+.exercise-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1.5rem;
+}
 
 /* Mock question navigation: scoped to /mock via .mock-nav and .mock-item.
    Presentation only: the sticky timer, answers and submission above are unchanged. */

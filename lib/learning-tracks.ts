@@ -22,3 +22,15 @@ export function getTrackTopics(track: LearningTrack) {
 export function trackLibraryHref(track: LearningTrack) {
   return "/dashboard?" + new URLSearchParams({ track: track.track }).toString();
 }
+
+/** A topic group always contains at least one practice exercise. */
+export function topicAnchor(topic: { questions: Question[] }) {
+  return "topic-" + topic.questions[0].id;
+}
+
+export function exerciseTopicLocation(question: Question) {
+  const track = learningTracks.find(item => item.track === question.track);
+  if (!track) return undefined;
+  const topic = getTrackTopics(track).find(item => item.title === question.topic);
+  return { slug: track.slug, href: `/tracks/${track.slug}${topic ? "#" + topicAnchor(topic) : ""}` };
+}
